@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parola ile Dosya Şifreleme · Demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro:wght@400;600&display=swap">
+<style>
+  :root {
+    --ink:#1F2328; --soft:#57606A; --page:#FAFAF7; --card:#FFFFFF; --line:#D6D3CB;
+    --accent:#9B2226; --accent-tint:#F6ECEA; --ok:#2F6B3B; --ok-bg:#EAF2EA; --red:#9B2226; --red-bg:#F6ECEA;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:17px/1.55 'Source Sans 3', Arial, sans-serif; }
+  header { max-width:1100px; margin:0 auto; padding:40px 40px 0; }
+  header h1 { font:600 34px 'Source Serif 4', Georgia, serif; margin:0 0 4px; }
+  header .alt { color:var(--soft); margin:0 0 24px; }
+  nav { display:flex; gap:28px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; color:var(--soft); font:600 16px 'Source Sans 3', sans-serif; padding:10px 0; margin-bottom:-1px; cursor:pointer; }
+  nav button:hover { color:var(--ink); }
+  nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--accent); }
+  main { max-width:1100px; margin:0 auto; padding:32px 40px 64px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font:600 26px 'Source Serif 4', Georgia, serif; margin:0 0 6px; }
+  p.lead { color:var(--soft); margin:0 0 24px; max-width:760px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:24px; margin-bottom:20px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:800px) { .grid2 { grid-template-columns:1fr; } }
+  label { display:block; font-weight:600; font-size:15px; margin:0 0 6px; }
+  input[type=text], input[type=password], input[type=number], textarea, select {
+    width:100%; font:16px 'Source Sans 3', sans-serif; color:var(--ink); background:#fff; border:1px solid var(--line);
+    border-radius:3px; padding:9px 11px; margin-bottom:14px; }
+  textarea { min-height:110px; resize:vertical; font-family:'Source Code Pro', monospace; font-size:14px; }
+  input:focus, textarea:focus, select:focus { outline:2px solid var(--accent); outline-offset:0; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex:1; min-width:140px; }
+  button.btn { background:var(--ink); color:#fff; border:0; border-radius:3px; padding:10px 18px; font:600 16px 'Source Sans 3', sans-serif; cursor:pointer; }
+  button.btn:hover { background:#3A4047; }
+  button.btn.alt { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button.btn.alt:hover { background:#F1EFEA; }
+  button.btn.teal { background:var(--accent); }
+  button.btn.teal:hover { background:#7D1B1F; }
+  button.btn:disabled { opacity:.55; cursor:wait; }
+  .msg { border-radius:3px; padding:12px 14px; margin-top:14px; font-size:16px; display:none; white-space:pre-wrap; border-left:4px solid; }
+  .msg.ok { display:block; background:var(--ok-bg); color:var(--ok); border-color:var(--ok); }
+  .msg.err { display:block; background:var(--red-bg); color:var(--red); border-color:var(--red); }
+  .mono { font-family:'Source Code Pro', monospace; }
+  .out { font-family:'Source Code Pro', monospace; font-size:14px; background:#fff; border:1px solid var(--line); border-radius:3px; padding:12px; min-height:46px; word-break:break-all; white-space:pre-wrap; }
+  /* hex view */
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:14px; color:var(--soft); margin:6px 0 12px; }
+  .legend span::before { content:""; display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:-1px; background:var(--c); border:1px solid #C9C5BC; }
+  .hex { font:13px/1.9 'Source Code Pro', monospace; background:#fff; border:1px solid var(--line); border-radius:3px; padding:12px; }
+  .hex b { font-weight:400; padding:1px 3px; cursor:pointer; margin-right:2px; }
+  .hex b:hover { outline:1px solid var(--ink); }
+  .seg-magic { background:#EDE7DA; } .seg-salt { background:#E3E8E3; } .seg-nonce { background:#E4E6EC; }
+  .seg-veri { background:#F3F2EE; } .seg-etiket { background:#F1E1DF; }
+  .hex b.flip { background:var(--accent); color:#fff; }
+  .hex i { font-style:normal; color:var(--soft); margin:0 6px; }
+  .stat { font:600 22px 'Source Serif 4', Georgia, serif; }
+  /* tables */
+  table { width:100%; border-collapse:collapse; font-size:16px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); }
+  th { font-size:14px; font-weight:600; color:var(--soft); border-bottom:2px solid var(--ink); }
+  td.num { font-family:'Source Code Pro', monospace; text-align:right; font-size:14px; } th.num { text-align:right; }
+  .pill { font-weight:600; font-size:14px; }
+  .pill.ok { color:var(--ok); } .pill.err { color:var(--red); }
+  pre.log { font:12.5px/1.5 'Source Code Pro', monospace; background:#F3F2EE; color:var(--ink); border:1px solid var(--line); border-radius:3px; padding:14px; overflow:auto; max-height:300px; }
+  img.chart { width:100%; border:1px solid var(--line); background:#fff; }
+  .summary { display:flex; gap:28px; align-items:baseline; margin:4px 0 16px; flex-wrap:wrap; }
+  .muted { color:var(--soft); font-size:15px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Parola ile Dosya Şifreleme</h1>
+  <p class="alt">AES-256-GCM ile dosya şifreleme ve klasik şifrelerle karşılaştırma</p>
+  <nav role="tablist">
+    <button role="tab" data-tab="butunluk" aria-selected="true">Bütünlük demosu</button>
+    <button role="tab" data-tab="dosya" aria-selected="false">Dosya şifrele / çöz</button>
+    <button role="tab" data-tab="klasik" aria-selected="false">Klasik şifreler</button>
+    <button role="tab" data-tab="testler" aria-selected="false">Birim testler</button>
+    <button role="tab" data-tab="benchmark" aria-selected="false">Benchmark</button>
+  </nav>
+</header>
+<main>
+
+<!-- Bütünlük demosu -->
+<section class="tab on" id="butunluk">
+  <h2>AES-256-GCM: şifrele, boz, çözmeyi dene</h2>
+  <p class="lead">Metni şifrele, sonra şifreli paketin herhangi bir baytına tıklayarak tek bitini değiştir. Doğru parolayla bile çözme reddedilir. Yanlış parola da aynı hatayı verir.</p>
+  <div class="card">
+    <div class="grid2">
+      <div><label for="b-metin">Metin</label><textarea id="b-metin">Bu mesaj gizlidir. Tek bir bit değişirse çözülemez.</textarea></div>
+      <div>
+        <label for="b-parola">Parola</label><input id="b-parola" type="text" value="abc123">
+        <button class="btn" id="b-sifrele">Şifrele</button>
+        <p class="muted" id="b-sure" style="margin:12px 0 0"></p>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="b-paket" style="display:none">
+    <div class="row" style="align-items:baseline"><h2 style="font-size:20px;flex:0 0 auto">Şifreli paket</h2><span class="muted" id="b-boyut" style="flex:1"></span></div>
+    <div class="legend">
+      <span style="--c:#EDE7DA">SIF1 imza (4 B)</span><span style="--c:#E3E8E3">salt (16 B)</span><span style="--c:#E4E6EC">nonce (12 B)</span>
+      <span style="--c:#F3F2EE">şifreli veri</span><span style="--c:#F1E1DF">GCM etiketi (16 B)</span><span style="--c:#9B2226">değiştirilen bayt</span>
+    </div>
+    <div class="hex" id="b-hex"></div>
+    <div class="row" style="margin-top:16px">
+      <div style="flex:2"><label for="b-cparola">Çözme parolası</label><input id="b-cparola" type="text" value="abc123" style="margin:0"></div>
+      <div class="row" style="flex:3;align-self:flex-end">
+        <button class="btn teal" id="b-coz">Çöz</button>
+        <button class="btn alt" id="b-rastgele">Rastgele bir baytı boz</button>
+        <button class="btn alt" id="b-sifirla">Değişiklikleri geri al</button>
+      </div>
+    </div>
+    <div class="msg" id="b-msg"></div>
+  </div>
+</section>
+
+<!-- Dosya -->
+<section class="tab" id="dosya">
+  <h2>Dosya şifrele / çöz</h2>
+  <p class="lead">Komut satırındaki <span class="mono">sifrele.py</span> aracının aynısı. Şifrelenen dosya <span class="mono">.enc</span> olarak iner; aynı parolayla geri çözülür.</p>
+  <div class="grid2">
+    <div class="card">
+      <h2 style="font-size:20px;margin-bottom:14px">Şifrele</h2>
+      <label for="d-s-dosya">Dosya</label><input id="d-s-dosya" type="file" style="margin-bottom:14px">
+      <label for="d-s-parola">Parola</label><input id="d-s-parola" type="password" autocomplete="new-password">
+      <label for="d-s-parola2">Parola (tekrar)</label><input id="d-s-parola2" type="password" autocomplete="new-password">
+      <button class="btn" id="d-sifrele">Şifrele ve indir</button>
+      <div class="msg" id="d-s-msg"></div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:20px;margin-bottom:14px">Çöz</h2>
+      <label for="d-c-dosya">.enc dosyası</label><input id="d-c-dosya" type="file" accept=".enc" style="margin-bottom:14px">
+      <label for="d-c-parola">Parola</label><input id="d-c-parola" type="password" autocomplete="current-password">
+      <button class="btn teal" id="d-coz">Çöz ve indir</button>
+      <div class="msg" id="d-c-msg"></div>
+    </div>
+  </div>
+  <p class="muted">Dosyalar yalnızca bu bilgisayarda çalışan sunucuya gider ve saklanmaz. En fazla 50 MB.</p>
+</section>
+
+<!-- Klasik -->
+<section class="tab" id="klasik">
+  <h2>Klasik şifreler ve kırılmaları</h2>
+  <p class="lead">Sezar ve Vigenère ile şifrele; sonra sonucu girdiye taşıyıp anahtarı bilmeden kır. Kırma, frekans analizi (ki-kare) ve Vigenère için indeks-of-coincidence kullanır. Yalnızca A–Z harfler; Türkçe harfler ASCII’ye çevrilir.</p>
+  <div class="card">
+    <label for="k-metin">Metin</label>
+    <textarea id="k-metin" style="min-height:140px">Şifreleme, okunabilir bilgiyi yalnızca yetkili kişilerin geri çevirebileceği bir biçime dönüştürerek verileri korur. Eski dönemlerde kullanılan kaydırma yöntemleri her harfi alfabede belirli bir uzaklıktaki başka bir harfle değiştirirdi. Bu yöntemler elle kolayca uygulanabiliyordu fakat kırılmaları da bir o kadar kolaydı. Sabırlı bir çözümleyici her harfin metinde kaç kez geçtiğini sayar ve bu sayıları dilin bilinen harf sıklıklarıyla karşılaştırırdı.</textarea>
+    <div class="row">
+      <div><label for="k-islem">İşlem</label>
+        <select id="k-islem">
+          <option value="sezar_sifrele">Sezar · şifrele</option>
+          <option value="sezar_coz">Sezar · çöz</option>
+          <option value="sezar_kir">Sezar · anahtarsız kır</option>
+          <option value="vigenere_sifrele" selected>Vigenère · şifrele</option>
+          <option value="vigenere_coz">Vigenère · çöz</option>
+          <option value="vigenere_kir">Vigenère · anahtarsız kır</option>
+        </select></div>
+      <div id="k-anahtar-kutu"><label for="k-anahtar">Anahtar</label><input id="k-anahtar" type="text" value="ANAHTAR"></div>
+      <div id="k-dil-kutu" style="display:none"><label for="k-dil">Dil</label>
+        <select id="k-dil"><option value="otomatik">Otomatik</option><option value="tr">Türkçe</option><option value="en">İngilizce</option></select></div>
+    </div>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn" id="k-calistir" style="flex:0 0 auto">Çalıştır</button>
+      <button class="btn alt" id="k-tasi" style="flex:0 0 auto">Sonucu girdiye taşı</button>
+    </div>
+    <div class="msg" id="k-msg"></div>
+    <label style="margin-top:18px">Sonuç</label>
+    <div class="out" id="k-sonuc"></div>
+  </div>
+</section>
+
+<!-- Testler -->
+<section class="tab" id="testler">
+  <h2>Birim testler</h2>
+  <p class="lead"><span class="mono">test_all.py</span> içindeki testleri sunucuda çalıştırır: AES gidiş-dönüş, yanlış parola, bozulmuş dosya, aynı verinin farklı çıktısı, Sezar/Vigenère ve kırma testleri.</p>
+  <button class="btn" id="t-calistir">Testleri çalıştır</button>
+  <div class="card" id="t-sonuc" style="display:none;margin-top:20px">
+    <div class="summary"><span class="stat" id="t-ozet"></span><span class="muted" id="t-sure"></span></div>
+    <table><thead><tr><th>Test</th><th>Sonuç</th><th class="num">Süre</th></tr></thead><tbody id="t-tablo"></tbody></table>
+  </div>
+</section>
+
+<!-- Benchmark -->
+<section class="tab" id="benchmark">
+  <h2>Benchmark</h2>
+  <p class="lead"><span class="mono">benchmark.py</span>’yi çalıştırır: hız, anahtar uzayı ve kırılabilirlik. AES-GCM ve PBKDF2 ayrı ölçülür. Birkaç saniye sürer; <span class="mono">sonuclar.csv</span> ve <span class="mono">karsilastirma.png</span> güncellenir.</p>
+  <button class="btn" id="bm-calistir">Benchmark’ı çalıştır</button>
+  <div id="bm-sonuc" style="display:none;margin-top:20px">
+    <div class="card">
+      <table><thead><tr><th class="num">Boyut (karakter)</th><th class="num">Sezar (sn)</th><th class="num">Vigenère (sn)</th><th class="num">AES-256-GCM (sn)</th><th class="num">PBKDF2 (sn)</th></tr></thead><tbody id="bm-tablo"></tbody></table>
+    </div>
+    <div class="card"><img class="chart" id="bm-grafik" alt="Şifreleme süresi ve anahtar uzayı karşılaştırma grafiği"></div>
+    <div class="card"><label>Çıktı</label><pre class="log" id="bm-cikti"></pre></div>
+  </div>
+</section>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function mesaj(el, metin, tur) { el.textContent = metin; el.className = 'msg ' + tur; }
+async function postJSON(url, veri) {
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(veri || {})});
+  const j = await r.json().catch(() => ({hata:'Sunucudan geçersiz yanıt.'}));
+  if (!r.ok) throw new Error(j.hata || ('HTTP ' + r.status));
+  return j;
+}
+async function mesgul(btn, is) {
+  const eski = btn.textContent; btn.disabled = true; btn.textContent = 'Çalışıyor…';
+  try { return await is(); } finally { btn.disabled = false; btn.textContent = eski; }
+}
+
+// Sekmeler
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
+});
+
+// --- Bütünlük demosu ---
+let orijinal = [], paket = [], sinirlar = null;
+const GOSTER = 96;  // şifreli verinin gösterilen ilk bayt sayısı
+function hexCiz() {
+  const s = sinirlar, h = [];
+  const bayt = (i, cls) => `<b class="${cls}${paket[i] !== orijinal[i] ? ' flip' : ''}" data-i="${i}" title="bayt ${i}">${paket[i].toString(16).padStart(2,'0')}</b>`;
+  const aralik = (a, b, cls) => { for (let i = a; i < b; i++) h.push(bayt(i, cls)); };
+  aralik(0, 4, 'seg-magic'); aralik(4, 20, 'seg-salt'); aralik(20, 32, 'seg-nonce');
+  const veriSon = paket.length - 16;
+  aralik(32, Math.min(veriSon, 32 + GOSTER), 'seg-veri');
+  if (veriSon > 32 + GOSTER) h.push(`<i>… +${veriSon - 32 - GOSTER} bayt …</i>`);
+  aralik(veriSon, paket.length, 'seg-etiket');
+  $('b-hex').innerHTML = h.join('');
+  const deg = paket.filter((v, i) => v !== orijinal[i]).length;
+  $('b-boyut').textContent = `${paket.length} bayt` + (deg ? ` · ${deg} bayt değiştirildi` : ' · değiştirilmemiş');
+}
+$('b-hex').onclick = e => {
+  const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return;
+  paket[i] ^= 1; hexCiz(); $('b-msg').className = 'msg';
+};
+$('b-sifrele').onclick = () => mesgul($('b-sifrele'), async () => {
+  try {
+    const j = await postJSON('/api/metin/sifrele', {metin:$('b-metin').value, parola:$('b-parola').value});
+    orijinal = j.hex.match(/../g).map(x => parseInt(x, 16)); paket = orijinal.slice();
+    $('b-sure').textContent = `Şifreleme ${j.sure_ms} ms sürdü (çoğu PBKDF2 anahtar türetmesi). Her şifrelemede salt ve nonce yenilenir, çıktı değişir.`;
+    $('b-cparola').value = $('b-parola').value;
+    $('b-paket').style.display = 'block'; $('b-msg').className = 'msg'; hexCiz();
+  } catch (e) { $('b-sure').textContent = e.message; }
+});
+$('b-coz').onclick = () => mesgul($('b-coz'), async () => {
+  const hex = paket.map(v => v.toString(16).padStart(2,'0')).join('');
+  try { const j = await postJSON('/api/metin/coz', {hex, parola:$('b-cparola').value}); mesaj($('b-msg'), 'Çözüldü: ' + j.metin, 'ok'); }
+  catch (e) { mesaj($('b-msg'), 'Reddedildi: ' + e.message, 'err'); }
+});
+$('b-rastgele').onclick = () => { const i = Math.floor(Math.random() * paket.length); paket[i] ^= 1; hexCiz(); $('b-msg').className = 'msg'; };
+$('b-sifirla').onclick = () => { paket = orijinal.slice(); hexCiz(); $('b-msg').className = 'msg'; };
+
+// --- Dosya ---
+async function dosyaGonder(islem, girdi, parola, msgEl) {
+  const f = girdi.files[0];
+  if (!f) return mesaj(msgEl, 'Önce bir dosya seç.', 'err');
+  const fd = new FormData(); fd.append('dosya', f); fd.append('parola', parola);
+  const r = await fetch('/api/dosya/' + islem, {method:'POST', body:fd});
+  if (!r.ok) { const j = await r.json().catch(() => ({})); return mesaj(msgEl, (j.hata || 'Hata: HTTP ' + r.status), 'err'); }
+  const blob = await r.blob();
+  const ad = (r.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = ad ? decodeURIComponent(ad[1]) : 'cikti';
+  a.click(); URL.revokeObjectURL(a.href);
+  mesaj(msgEl, `Tamam: ${a.download} indirildi (${blob.size} bayt).`, 'ok');
+}
+$('d-sifrele').onclick = () => mesgul($('d-sifrele'), async () => {
+  if ($('d-s-parola').value !== $('d-s-parola2').value) return mesaj($('d-s-msg'), 'Parolalar eşleşmiyor.', 'err');
+  await dosyaGonder('sifrele', $('d-s-dosya'), $('d-s-parola').value, $('d-s-msg'));
+});
+$('d-coz').onclick = () => mesgul($('d-coz'), () => dosyaGonder('coz', $('d-c-dosya'), $('d-c-parola').value, $('d-c-msg')));
+
+// --- Klasik ---
+function klasikAlanlar() {
+  const v = $('k-islem').value, kir = v.endsWith('_kir');
+  $('k-anahtar-kutu').style.display = kir ? 'none' : '';
+  $('k-dil-kutu').style.display = kir ? '' : 'none';
+  if (!kir) {
+    const sezar = v.startsWith('sezar');
+    const k = $('k-anahtar');
+    if (sezar && !/^-?\d+$/.test(k.value)) k.value = '11';
+    if (!sezar && /^-?\d+$/.test(k.value)) k.value = 'ANAHTAR';
+  }
+}
+$('k-islem').onchange = klasikAlanlar;
+$('k-calistir').onclick = () => mesgul($('k-calistir'), async () => {
+  $('k-msg').className = 'msg';
+  try {
+    const j = await postJSON('/api/klasik', {islem:$('k-islem').value, metin:$('k-metin').value, anahtar:$('k-anahtar').value, dil:$('k-dil').value});
+    $('k-sonuc').textContent = j.sonuc;
+    if (j.anahtar !== undefined) mesaj($('k-msg'), 'Bulunan anahtar: ' + j.anahtar, 'ok');
+  } catch (e) { mesaj($('k-msg'), e.message, 'err'); }
+});
+$('k-tasi').onclick = () => {
+  if (!$('k-sonuc').textContent) return;
+  $('k-metin').value = $('k-sonuc').textContent;
+  const v = $('k-islem').value;
+  if (v === 'sezar_sifrele') $('k-islem').value = 'sezar_kir';
+  if (v === 'vigenere_sifrele') $('k-islem').value = 'vigenere_kir';
+  klasikAlanlar();
+};
+
+// --- Testler ---
+$('t-calistir').onclick = () => mesgul($('t-calistir'), async () => {
+  try {
+    const j = await postJSON('/api/testler');
+    const gecen = j.testler.filter(t => t.durum === 'gecti').length;
+    $('t-ozet').textContent = `${gecen} / ${j.toplam} test geçti`;
+    $('t-ozet').style.color = j.basarili ? 'var(--ok)' : 'var(--red)';
+    $('t-sure').textContent = `toplam ${j.sure_ms} ms`;
+    $('t-tablo').innerHTML = '';
+    j.testler.forEach(t => {
+      const tr = document.createElement('tr');
+      const ok = t.durum === 'gecti';
+      tr.innerHTML = `<td class="mono"></td><td><span class="pill ${ok ? 'ok' : 'err'}">${ok ? 'GEÇTİ' : (t.durum === 'hata' ? 'HATA' : 'BAŞARISIZ')}</span></td><td class="num">${t.sure_ms} ms</td>`;
+      tr.firstChild.textContent = t.ad;
+      $('t-tablo').appendChild(tr);
+      if (!ok) { const d = document.createElement('tr'); d.innerHTML = '<td colspan="3"><pre class="log"></pre></td>'; d.querySelector('pre').textContent = t.mesaj; $('t-tablo').appendChild(d); }
+    });
+    $('t-sonuc').style.display = 'block';
+  } catch (e) { alert(e.message); }
+});
+
+// --- Benchmark ---
+const fmt = x => x < 0.001 ? x.toExponential(2) : x.toFixed(4);
+$('bm-calistir').onclick = () => mesgul($('bm-calistir'), async () => {
+  try {
+    const j = await postJSON('/api/benchmark');
+    $('bm-tablo').innerHTML = j.satirlar.map(s => `<tr><td class="num">${s.boyut_karakter.toLocaleString('tr-TR')}</td><td class="num">${fmt(s.sezar_sn)}</td><td class="num">${fmt(s.vigenere_sn)}</td><td class="num">${fmt(s.aes_gcm_sn)}</td><td class="num">${fmt(s.pbkdf2_sn)}</td></tr>`).join('');
+    $('bm-grafik').src = j.grafik;
+    $('bm-cikti').textContent = j.cikti;
+    $('bm-sonuc').style.display = 'block';
+  } catch (e) { alert(e.message); }
+});
+</script>
+</body>
+</html>
